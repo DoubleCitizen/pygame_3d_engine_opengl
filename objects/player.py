@@ -50,7 +50,7 @@ class Player:
         self._yaw -= (self._mouse_sensitivity * mouse_dx)
         self._yaw %= 2 * np.pi
         
-        self._pitch += (self._mouse_sensitivity * mouse_dy)
+        self._pitch -= (self._mouse_sensitivity * mouse_dy)
         self._pitch = max(-(np.pi/2), min(np.pi/2, self._pitch))
 
         # 2. Движение (Обнуляем скорость перед расчетом новых нажатий)
@@ -59,25 +59,26 @@ class Player:
         else:
             self._velocity = np.array([0.0, self._velocity[1], 0.0])
 
+        yaw = -self._yaw
         # Вперед
         if keys[pygame.K_w]:
-            self._velocity[0] -= self._speed * np.sin(self._yaw)
-            self._velocity[2] += self._speed * np.cos(self._yaw)
+            self._velocity[0] += self._speed * np.sin(yaw)
+            self._velocity[2] -= self._speed * np.cos(yaw)
             
         # Назад
         if keys[pygame.K_s]:
-            self._velocity[0] += self._speed * np.sin(self._yaw)
-            self._velocity[2] -= self._speed * np.cos(self._yaw)
+            self._velocity[0] -= self._speed * np.sin(yaw)
+            self._velocity[2] += self._speed * np.cos(yaw)
 
         # Влево (стрейф)
         if keys[pygame.K_a]:
-            self._velocity[0] -= self._speed * np.cos(self._yaw)
-            self._velocity[2] -= self._speed * np.sin(self._yaw)
+            self._velocity[0] -= self._speed * np.cos(yaw)
+            self._velocity[2] -= self._speed * np.sin(yaw)
             
         # Вправо (стрейф)
         if keys[pygame.K_d]:
-            self._velocity[0] += self._speed * np.cos(self._yaw)
-            self._velocity[2] += self._speed * np.sin(self._yaw)
+            self._velocity[0] += self._speed * np.cos(yaw)
+            self._velocity[2] += self._speed * np.sin(yaw)
         # Вверх (Прыжок)
         if keys[pygame.K_SPACE] and not self._is_falling:
             self._is_jump = True

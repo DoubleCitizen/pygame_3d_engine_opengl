@@ -32,6 +32,13 @@ class BaseObjects3D:
             normals.append(N)
         return normals
 
+    def set_pos(self, pos: np.ndarray):
+        delta = pos - self._pos
+        self._pos = pos
+        for i in range(len(self._coords)):
+            self._coords[i] = self._coords[i] + delta
+            
+
     def get_pos(self) -> np.ndarray:
         return self._pos
 
