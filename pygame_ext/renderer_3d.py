@@ -172,14 +172,28 @@ class Renderer3D:
         glUniformMatrix4fv(self.view_matrix_location, 1, GL_FALSE, view_mat)
         # glUniform3fv(self.light_dir_location, 1, light_dir)
 
-        # Собираем все вершины всех объектов в один плоский список.
-        # Каждая вершина = 6 чисел: [x, y, z, r, g, b]
-        # Полигоны с 4+ вершинами разбиваем на треугольники веерным методом: (0,1,2), (0,2,3), ...
-        # GPU умеет рисовать только треугольники — это базовый примитив.
-        all_vertices = []
+        stride = 11 * 4
+
+        vao = glGenVertexArrays(1)
+        glBindVertexArray(vao)
+        vbo = glGenBuffers(1)
+        glBindBuffer(GL_ARRAY_BUFFER, vbo)
+
+        glEnableVertexAttribArray(0)
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, ctypes.c_void_p(0))
+        glEnableVertexAttribArray(1)
+        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, stride, ctypes.c_void_p(12))
+        glEnableVertexAttribArray(2)
+        glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, stride, ctypes.c_void_p(24))
+        glEnableVertexAttribArray(3)
+        glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, stride, ctypes.c_void_p(36))
+
         for obj in objects:
             verts = obj.get_vertices()
             faces = obj.get_faces()
+            if not faces:
+                continue
+
             color = np.clip(obj.get_color() / 255.0, 0.0, 1.0)
             if isinstance(obj, Surface):
                 glActiveTexture(GL_TEXTURE0)
@@ -188,79 +202,19 @@ class Renderer3D:
             else:
                 glUniform1i(self.useTexture, 0)
 
-            if faces:
-                for i, face in enumerate(faces):
-                    normal = obj.get_facets_normals()[i] / np.linalg.norm(obj.get_facets_normals()[i])
-                    uv = obj.get_face_uvs()[i]
-                    for j in range(1, len(face) - 1):
-                        all_vertices.extend(verts[face[0]]);     all_vertices.extend(color); all_vertices.extend(normal); all_vertices.extend(uv[0])
-                        all_vertices.extend(verts[face[j]]);     all_vertices.extend(color); all_vertices.extend(normal); all_vertices.extend(uv[j])
-                        all_vertices.extend(verts[face[j + 1]]); all_vertices.extend(color); all_vertices.extend(normal); all_vertices.extend(uv[j + 1])
+            obj_vertices = []
+            for i, face in enumerate(faces):
+                normal = obj.get_facets_normals()[i] / np.linalg.norm(obj.get_facets_normals()[i])
+                uv = obj.get_face_uvs()[i]
+                for j in range(1, len(face) - 1):
+                    obj_vertices.extend(verts[face[0]]);     obj_vertices.extend(color); obj_vertices.extend(normal); obj_vertices.extend(uv[0])
+                    obj_vertices.extend(verts[face[j]]);     obj_vertices.extend(color); obj_vertices.extend(normal); obj_vertices.extend(uv[j])
+                    obj_vertices.extend(verts[face[j + 1]]); obj_vertices.extend(color); obj_vertices.extend(normal); obj_vertices.extend(uv[j + 1])
 
-        if not all_vertices:
-            glUseProgram(0)  # отключаем шейдер перед выходом — нечего рисовать
-            return
+            vertex_data = np.array(obj_vertices, dtype=np.float32)
+            glBufferData(GL_ARRAY_BUFFER, vertex_data.nbytes, vertex_data, GL_DYNAMIC_DRAW)
+            glDrawArrays(GL_TRIANGLES, 0, len(vertex_data) // 11)
 
-        vertex_data = np.array(all_vertices, dtype=np.float32)
-
-        # VAO (Vertex Array Object) запоминает всю конфигурацию атрибутов ниже —
-        # какие VBO подключены и как читать из них данные.
-        # Достаточно сделать glBindVertexArray перед рисованием вместо повторной настройки.
-        vao = glGenVertexArrays(1)
-        glBindVertexArray(vao)
-
-        # VBO (Vertex Buffer Object) — буфер в памяти GPU.
-        # Копируем туда наш numpy-массив из RAM.
-        # GL_DYNAMIC_DRAW — подсказка GPU что данные будут меняться каждый кадр (оптимизация размещения).
-        vbo = glGenBuffers(1)
-        glBindBuffer(GL_ARRAY_BUFFER, vbo)
-        glBufferData(GL_ARRAY_BUFFER, vertex_data.nbytes, vertex_data, GL_DYNAMIC_DRAW)
-
-        # Stride — шаг в байтах от начала одной вершины до начала следующей.
-        # 6 чисел × 4 байта (float32) = 24 байта.
-        # stride = 6 * 4
-        # stride = 9 * 4
-        stride = 11 * 4
-
-        # glEnableVertexAttribArray(0) — включаем слот 0 (по умолчанию все слоты выключены).
-        # glVertexAttribPointer(
-        #   0,               — номер слота (совпадает с layout location=0 в main.vert)
-        #   3,               — сколько чисел на одну вершину (x, y, z — три числа)
-        #   GL_FLOAT,        — тип каждого числа (32-битный float)
-        #   GL_FALSE,        — не нормализовать (не сжимать значения в диапазон 0..1)
-        #   stride,          — шаг в байтах до следующей вершины (24 байта)
-        #   ctypes.c_void_p(0) — смещение в байтах от начала вершины до этого атрибута (0 = самое начало)
-        # )
-        glEnableVertexAttribArray(0)
-        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, ctypes.c_void_p(0))
-
-        # Слот 1 — цвет RGB. Всё то же самое, но смещение 12 байт (XYZ занимают 3 × 4 = 12 байт).
-        # glEnableVertexAttribArray(
-        #   1,               — номер слота (совпадает с layout location=1 в main.vert)
-        # )
-        # glVertexAttribPointer(
-        #   1,               — номер слота
-        #   3,               — три числа на вершину (r, g, b)
-        #   GL_FLOAT,        — тип float
-        #   GL_FALSE,        — не нормализовать
-        #   stride,          — шаг 24 байта
-        #   ctypes.c_void_p(12) — смещение 12 байт (пропускаем XYZ)
-        # )
-        glEnableVertexAttribArray(1)
-        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, stride, ctypes.c_void_p(12))
-
-        glEnableVertexAttribArray(2)
-        glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, stride, ctypes.c_void_p(24))
-
-        glEnableVertexAttribArray(3)
-        glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, stride, ctypes.c_void_p(36))
-
-        # Отправляем команду GPU нарисовать треугольники.
-        # vertex_count — сколько вершин всего (каждые 3 образуют один треугольник).
-        vertex_count = len(vertex_data) // 11
-        glDrawArrays(GL_TRIANGLES, 0, vertex_count)
-
-        # Отвязываем буферы и удаляем их с GPU — данные пересобираются каждый кадр.
         glBindBuffer(GL_ARRAY_BUFFER, 0)
         glBindVertexArray(0)
         glDeleteBuffers(1, [vbo])
