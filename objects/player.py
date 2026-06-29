@@ -19,6 +19,7 @@ class Player:
         self._is_jump: bool = False
         self._time = time.time()
         self._jump_force = 0.01
+        self._last_space_time = time.time()
         self._objects: list[BaseObjects3D] = objects
 
     def _physics_update(self):
@@ -35,14 +36,15 @@ class Player:
                 if round(self._pos[1]) == round(points[0][1]):
                     self._is_falling = False
                     self._is_jump = False
-                    if self._velocity[1] < 0:
+                    if not self._is_mode_fly and self._velocity[1] < 0:
                         self._velocity[1] = 0
                     self._time = time.time()
                     return
-        self._velocity[1] -= self._gravity
-        # self._pos += self._velocity
-        self._is_jump = False
-        self._is_falling = True
+        if not self._is_mode_fly:
+            self._velocity[1] -= self._gravity
+            # self._pos += self._velocity
+            self._is_jump = False
+            self._is_falling = True
 
     def handle_input(self, keys, mouse_dx, mouse_dy):
         """Собирает ввод с мыши и клавиатуры и считает скорость движения."""
@@ -79,11 +81,18 @@ class Player:
         if keys[pygame.K_d]:
             self._velocity[0] += self._speed * np.cos(yaw)
             self._velocity[2] += self._speed * np.sin(yaw)
+
+        if keys[pygame.K_v]:
+            self._is_mode_fly = False if self._is_mode_fly else True
+            self._is_falling = False
         # Вверх (Прыжок)
-        if keys[pygame.K_SPACE] and not self._is_falling:
-            self._is_jump = True
-            self._velocity[1] += self._jump_force
-            print(f"self._velocity[1] = {self._velocity[1]}")
+        if keys[pygame.K_SPACE]:
+            if self._is_mode_fly:
+                self._velocity[1] += self._speed 
+            elif not self._is_falling:
+                self._is_jump = True
+                self._velocity[1] += self._jump_force
+                print(f"self._velocity[1] = {self._velocity[1]}")
             # self._velocity[1] += self._jump_length
         
         # Вниз (Присесть)

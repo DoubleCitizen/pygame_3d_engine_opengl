@@ -65,7 +65,7 @@ def main():
         # glClearColor(0.1, 0.1, 0.1, 1.0)
         # glClear(GL_COLOR_BUFFER_BIT)
         cube1.rotate_in(my_math.grad2rad(1))
-        cube2.rotate_in(0, my_math.grad2rad(1))
+        cube2.rotate_in(0, my_math.grad2rad(1)) 
         cube3.rotate_in(0, 0, my_math.grad2rad(1))
         tesseract.rotate_in(hyper_yaw=0.01, hyper_roll=0.005)
         # for object in objects:
