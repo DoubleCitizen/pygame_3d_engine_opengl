@@ -32,4 +32,8 @@ class Cube(BaseObjects3D):
                 (2, 6, 7, 3)  # Верхняя (Y+)
             )
 
+            # UV для каждой грани: 4 вершины квада, обход совпадает с _faces
+            uv_quad = ([0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0])
+            self._face_uvs = tuple(uv_quad for _ in self._faces)
+
             self._is_created = True

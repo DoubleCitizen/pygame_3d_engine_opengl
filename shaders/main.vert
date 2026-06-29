@@ -7,6 +7,7 @@
 layout(location = 0) in vec3 vertexPosition; // мировые координаты вершины [x, y, z]
 layout(location = 1) in vec3 vertexColor;    // цвет вершины [r, g, b], значения 0.0–1.0
 layout(location = 2) in vec3 vertexNormal;
+layout(location = 3) in vec2 vertexUV;
 
 // Uniform-переменные — одинаковы для всех вершин в кадре, задаются из Python через glUniformMatrix4fv.
 uniform mat4 viewMatrix;        // переводит мировые координаты в пространство камеры
@@ -17,6 +18,7 @@ uniform vec3 lightDir;
 // GPU автоматически интерполирует её между вершинами треугольника.
 out vec3 fragmentColor;
 out vec3 fragmentNormal;
+out vec2 uvCoords;
 
 void main() {
     // Цепочка преобразований: мировые координаты → камера → экран.
@@ -30,4 +32,5 @@ void main() {
     // fragmentColor = vertexColor * (ambient + diffuse * (1.0 - ambient));
     fragmentNormal = vertexNormal;
     fragmentColor = vertexColor;
+    uvCoords = vertexUV;
 }

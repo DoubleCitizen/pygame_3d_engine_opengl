@@ -13,6 +13,7 @@ class BaseObjects3D:
         self._pitch: float = 0
         self._roll: float = 0
         self._pos: np.ndarray = np.array([0, 0, 0], dtype=float)
+        self._face_uvs: tuple = ()
 
     def get_edges(self) -> tuple[tuple]:
         return self._edges
@@ -78,6 +79,9 @@ class BaseObjects3D:
         self._pitch += pitch
         self._roll += roll
         self.set_rotate(self._yaw, self._pitch, self._roll)
+
+    def get_face_uvs(self) -> tuple:
+        return self._face_uvs
 
     def _create(self):
         pass
